@@ -17,6 +17,24 @@ function ovSearchBoxHTML(){
 }
 /* 侧边操作台：上方控件保留，侧边再放一份随动副本（点这里和点上方一样） */
 function sideControlsHTML(){
+  if(checkMode&&(tab==='task'||tab==='role')){
+    const opts=[];
+    ['daily','weekly'].forEach(function(m){
+      (data.tasks[m]||[]).forEach(function(t){
+        opts.push('<option value="'+m+'|'+esc(t.id)+'" '+(m+'|'+t.id===checkTaskKey?'selected':'')+'>'+
+          (m==='daily'?'日常 · ':'周常 · ')+esc(t.name)+'（'+esc(t.max)+'）</option>');
+      });
+    });
+    return '<h4>未完成检查 <span style="font-weight:400;color:var(--muted)">· 选择任务</span></h4>'+
+      '<select class="sp-ctrl-sel" id="taskSelCheck" title="选择日常或周常任务">'+opts.join('')+'</select>'+
+      '<div class="sp-ctrl-date"><button data-act="prev" title="上一周期">‹</button><span>'+
+        (checkMode&&checkTaskKey&&checkTaskKey.indexOf('weekly|')===0?viewWeek:viewDate)+'</span>'+
+        '<button data-act="next" title="下一周期">›</button><button data-act="today" title="回到今天">今</button></div>'+
+      '<div class="sp-ctrl-line">'+
+        [['all','全部'],['undone','只看未完成'],['blank','只看 0-0']].map(function(o){
+          return '<button class="'+(checkFilter===o[0]?'on':'')+'" data-act="check-filter" data-v="'+o[0]+'">'+o[1]+'</button>';
+        }).join('')+'</div>';
+  }
   if(tab==='task'){
     const ts=tasksCur();
     let h='<h4>查找角色 <span style="font-weight:400;color:var(--muted)">· 昵称 / UID</span></h4>'+roleSearchBoxHTML()+

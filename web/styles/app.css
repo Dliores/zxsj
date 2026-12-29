@@ -216,6 +216,8 @@
   .zx-modal-act button{flex:1;padding:10px 0;border:1px solid var(--line);border-radius:9px;
     background:var(--panel2);color:var(--text);cursor:pointer;font-size:13px}
   .zx-modal-act button.ok{background:var(--jade);color:var(--ink);border-color:var(--jade);font-weight:600}
+  .zx-modal-act button.danger{background:var(--danger);color:#fff;border-color:var(--danger);font-weight:600}
+  .zx-modal-act button.danger:hover{filter:brightness(1.08)}
   /* 建号弹窗：大区勾选 */
   .acc-reg-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:230px;overflow:auto;padding:2px}
   .acc-reg-list label{display:flex;align-items:center;gap:7px;margin:0;padding:8px 9px;background:var(--ink);
@@ -781,3 +783,34 @@
   .screen-wrap,.screen-wrap.dock-left{flex-direction:column}
   .scr-dock{order:-1;position:static;width:100%;flex:none;max-height:none;margin-bottom:14px}
 }
+
+/* 未完成检查：左列日常+周常任务，右表手机号/大区/角色/完成进度（0-上限，未录入 0-0） */
+.check-wrap{display:flex;gap:14px;align-items:flex-start}
+.check-left{flex:0 0 260px;width:260px;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:10px;position:sticky;top:86px;max-height:calc(100vh - 104px);overflow:auto}
+.check-hd{font-size:13px;color:var(--gold);font-weight:600;padding:2px 4px 8px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.check-hd small{font-weight:400;color:var(--muted);margin-left:6px}
+.check-grp{font-size:11px;color:var(--muted);padding:8px 4px 4px;letter-spacing:1px}
+.check-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;
+  background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:var(--text);
+  cursor:pointer;margin-bottom:4px;font-size:12px}
+.check-item:hover{border-color:var(--jade-dim)}
+.check-item.on{background:var(--jade-dim);border-color:var(--jade)}
+.check-item .nm{font-size:13px}
+.check-item .nm small{color:var(--muted);font-weight:400}
+.check-item .ct{font-size:11px;color:var(--muted)}
+.check-item .ct.warn{color:var(--gold)}
+.check-right{min-width:0;flex:1 1 auto}
+.check-sum{background:var(--panel);border:1px solid var(--jade-dim);border-radius:var(--radius);padding:10px 12px;margin-bottom:10px;font-size:13px}
+.check-sum small{color:var(--muted);margin-left:6px}
+.check-sum>span{display:block;margin-top:6px;color:var(--muted);font-size:12px}
+.check-sum .ok{color:var(--jade)}
+.check-sum .warn{color:var(--gold)}
+.check-tbl{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.check-prog{display:inline-block;min-width:64px;text-align:center;padding:2px 8px;border-radius:6px;font-weight:600;
+  background:var(--panel2);border:1px solid var(--line)}
+.check-prog.ok{color:var(--jade);border-color:var(--jade-dim)}
+.check-prog.part{color:var(--gold);border-color:var(--gold)}
+.check-prog.miss{color:var(--danger);border-color:var(--danger)}
+.check-prog.zero{color:var(--gold);background:rgba(217,179,108,.12);border-color:var(--gold);font-weight:700}
+@media (max-width:900px){.check-wrap{flex-direction:column}.check-left{position:static;width:100%;flex:none;max-height:none}}

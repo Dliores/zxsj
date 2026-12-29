@@ -14,6 +14,9 @@ let _startTab=(function(){ const m=location.search.match(/[?&]tab=(weekly|role|e
 let ovColOrder=null;         /* Excel 总览表列顺序（任务 id 数组，null=按任务默认顺序） */
 let roleQuery='';            /* 打卡页/打本页右侧随动查找：角色昵称或 UID */
 let ovQuery='';              /* 角色总览页「快速查找」：角色 ID / UID / 昵称 / 手机号，多词空格分隔（同时满足） */
+let checkMode=false;         /* 未完成检查：日常/周常两按钮后的第三视图，跨日常+周常按单行任务查未完成角色 */
+let checkTaskKey='';         /* 未完成检查选中的任务键：'daily|任务id' / 'weekly|任务id' */
+let checkFilter='all';       /* 未完成检查筛选：all=全部（含 0-0）/ undone=只看未完成 / blank=只看 0-0（未录入） */
 const openNodes=new Set();   /* 打卡页展开的节点 id，默认全部折叠 */
 const openAccs=new Set();    /* 编辑页展开的手机号 id，默认全部折叠 */
 

@@ -161,3 +161,84 @@ function taskViewHTML(){
   return h;
 }
 
+/* ===== 未完成检查：左列日常+周常全部任务，右表按「手机号 / 大区 / 角色 / 完成进度」列全部角色
+   统一取最终录入数据（读屏自动填入与手填同一份 data.exceptions）；无记录显示 0-0 提示去打或去录入。 */
+function checkTaskStat(m,t,roles){
+  const k=m==='daily'?viewDate:viewWeek, mx=Math.max(1,+t.max||1);
+  const ex=(data.exceptions[m]||{})[k]||{};
+  let done=0, part=0, blank=0;
+  roles.forEach(function(x){
+    const rid=x.role.id, key=rid+'|'+t.id;
+    const has=ex[key]!==undefined;
+    const v=getVal(m,k,rid,t.id,mx);
+    if(!has&&v===0) blank++;
+    else if(v>=mx) done++;
+    else part++;
+  });
+  return {k:k,max:mx,done:done,part:part,blank:blank,total:roles.length};
+}
+function checkViewHTML(){
+  let h=modeSwitchHTML();
+  const roles=allRoles().sort(function(a,b){
+    return (a.acc.name||'').localeCompare(b.acc.name||'','zh',{numeric:true})||
+           (a.root.name||'').localeCompare(b.root.name||'','zh',{numeric:true})||
+           (a.role.name||'').localeCompare(b.role.name||'','zh',{numeric:true});
+  });
+  const list=[];
+  ['daily','weekly'].forEach(function(m){
+    (data.tasks[m]||[]).forEach(function(t){ list.push({m:m,t:t,key:m+'|'+t.id,st:checkTaskStat(m,t,roles)}); });
+  });
+  if(!list.some(x=>x.key===checkTaskKey)){
+    const first=list.find(x=>x.st.blank>0||x.st.part>0)||list[0];
+    checkTaskKey=first?first.key:'';
+  }
+  const cur=list.find(x=>x.key===checkTaskKey);
+  h+='<div class="check-wrap">';
+  h+='<div class="check-left"><div class="check-hd">任务清单 <small>日常 + 周常</small></div><div class="check-list">';
+  ['daily','weekly'].forEach(function(m){
+    h+='<div class="check-grp">'+(m==='daily'?'日常（每日 8 点重置）':'周常（周三 8 点重置）')+'</div>';
+    list.filter(x=>x.m===m).forEach(function(x){
+      const un=x.st.total-x.st.done;
+      h+='<button type="button" class="check-item'+(x.key===checkTaskKey?' on':'')+'" data-act="check-task" data-v="'+esc(x.key)+'">'+
+         '<span class="nm">'+esc(x.t.name)+'<small>（'+x.st.max+'）</small></span>'+
+         '<span class="ct'+(un?' warn':'')+'">'+(un?'未完成 '+un:'全完成')+(x.st.blank?' · 0-0 '+x.st.blank:'')+'</span></button>';
+    });
+  });
+  h+='</div></div>';
+  h+='<div class="check-right">';
+  if(!cur){
+    h+='<div class="zx-note">还没有日常/周常任务，请到「编辑」页添加。</div></div></div>';
+    return h;
+  }
+  const st=cur.st, ex=(data.exceptions[cur.m]||{})[st.k]||{};
+  const nav=cur.m==='daily'
+    ? '<div class="zx-nav"><button data-act="prev">‹</button><span class="d">'+viewDate+'<small>'+weekdayCN(viewDate)+'</small></span><button data-act="next">›</button><button class="zx-btn" data-act="today">今天</button></div>'
+    : '<div class="zx-nav"><button data-act="prev">‹</button><span class="d">'+viewWeek+'<small>本周起（周三）</small></span><button data-act="next">›</button><button class="zx-btn" data-act="today">本周</button></div>';
+  h+='<div class="check-sum"><b>'+esc(cur.t.name)+'</b><small>（'+(cur.m==='daily'?'日常':'周常')+' · 上限 '+st.max+' · 周期 '+st.k+'）</small>'+
+     '<span>共 '+st.total+' 角色 · 已完成 <b class="ok">'+st.done+'</b> · 未完成 <b class="warn">'+(st.part+st.blank)+'</b> · 未录入(0-0) <b class="warn">'+st.blank+'</b></span></div>';
+  h+='<div class="zx-toolbar">'+nav+'<span class="zx-spacer"></span>'+
+     [['all','全部角色'],['undone','只看未完成'],['blank','只看 0-0（未录入）']].map(function(o){
+       return '<button class="zx-btn '+(checkFilter===o[0]?'on':'')+'" data-act="check-filter" data-v="'+o[0]+'">'+o[1]+'</button>';
+     }).join('')+'</div>';
+  h+='<div class="zx-note">进度按最终录入数据显示（读屏自动填入与手工录入同源）：<b>v-'+st.max+'</b> 为已录入，<b>0-0</b> 表示没读屏也没录入，去游戏打完或到打卡页录入即可。</div>';
+  h+='<table class="zx-tbl check-tbl"><thead><tr><th>手机号</th><th>大区</th><th>角色</th><th>完成进度</th></tr></thead><tbody>';
+  let shown=0;
+  roles.forEach(function(x){
+    const rid=x.role.id, key=rid+'|'+cur.t.id;
+    const has=ex[key]!==undefined;
+    const v=getVal(cur.m,st.k,rid,cur.t.id,st.max);
+    const blank=!has&&v===0;
+    if(checkFilter==='undone'&&v>=st.max) return;
+    if(checkFilter==='blank'&&!blank) return;
+    shown++;
+    const txt=blank?'0-0':(v+'-'+st.max+(v>=st.max?' ✓':''));
+    const cls=blank?'zero':(v>=st.max?'ok':(v>0?'part':'miss'));
+    const tip=blank?'未录入数据：去游戏完成或到打卡页录入':(v>=st.max?'已完成':('已录入 '+v+' / '+st.max+'，未完成'));
+    h+='<tr><td>'+esc(x.acc.name)+'</td><td>'+esc(x.root.name)+'</td><td>'+esc(x.role.name)+'</td>'+
+       '<td><span class="check-prog '+cls+'" title="'+esc(tip)+'">'+txt+'</span></td></tr>';
+  });
+  if(!shown) h+='<tr><td colspan="4" style="color:var(--muted)">当前筛选下没有角色。</td></tr>';
+  h+='</tbody></table></div></div>';
+  return h;
+}
+

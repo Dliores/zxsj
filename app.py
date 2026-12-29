@@ -11,8 +11,8 @@
   WebEngine 只起一个渲染进程，没有标签页、扩展、GPU 进程、后台服务，
   关掉 GPU 硬件加速后显卡基本不占，内存约为整浏览器的 1/5 ~ 1/4。
 
-运行：  python app.py      （或双击 启动.bat）
-依赖：  PyQt5、PyQtWebEngine（Python 3，需在 PATH 中）
+运行：  H:\\python\\python.exe app.py      （或双击 启动.bat）
+依赖：  PyQt5、PyQtWebEngine（已装在 H:\\python）
 """
 
 import ctypes
@@ -179,9 +179,11 @@ class Native(QObject):
     macroStatus = pyqtSignal(str)     # 参数：键鼠录制/播放状态文本
     zxStatus = pyqtSignal(str)        # 悬浮提示状态流水 JSON
     zxMatch = pyqtSignal(str)         # F11 任务指纹比对结果 JSON
+    zxBackupList = pyqtSignal(str)    # 基线旧档列表 JSON
     zxApplyStaged = pyqtSignal(str)   # F9 待增量写入的角色+行 JSON
     zxBindRole = pyqtSignal(str)      # F10 待绑定的 UID ↔ roleId JSON
     zxRoleJob = pyqtSignal(str)       # 左下角昵称识别 + 职业图标匹配 → 自动写入角色职业 JSON
+    zxAddRoleCapture = pyqtSignal(str)  # 添加角色弹窗：剪贴板识别到的 UID / 昵称 JSON
     zxKeys = pyqtSignal(str)          # 快捷键配置 JSON
     zxOverlayCfg = pyqtSignal(str)    # 悬浮提示开关 JSON
     _scanAsyncDone = pyqtSignal(str)  # 后台 OCR 线程 → 主线程的内部中转
@@ -219,9 +221,31 @@ class Native(QObject):
             self.win.flow.saveMatch(text)
 
     @pyqtSlot()
+    def zxStartMatch(self):
+        """读屏页「任务匹配」：停其它识别 + 清剪贴板 + 等 Alt+PrtSc 截图算逐行特征。"""
+        if hasattr(self.win, "flow"):
+            self.win.flow.startMatchMode()
+
+    @pyqtSlot()
     def zxCancelMatch(self):
         if hasattr(self.win, "flow"):
-            self.win.flow.f11_stage = None
+            self.win.flow.cancelMatchMode()
+
+    @pyqtSlot(str)
+    def zxImportMatch(self, text):
+        """AI / 本地计算回填匹配建议，交人工确认后保存。"""
+        if hasattr(self.win, "flow"):
+            self.win.flow.importMatch(text)
+
+    @pyqtSlot()
+    def zxListBackups(self):
+        if hasattr(self.win, "flow"):
+            self.win.flow.listBaselineBackups()
+
+    @pyqtSlot(str)
+    def zxRestoreBackup(self, text):
+        if hasattr(self.win, "flow"):
+            self.win.flow.restoreBaselineBackup(text)
 
     @pyqtSlot()
     def zxClearStaged(self):
@@ -237,6 +261,16 @@ class Native(QObject):
         if hasattr(self.win, "_tray_autofill"):
             self.win._tray_autofill.setChecked(bool(enabled))
 
+    @pyqtSlot(bool)
+    def zxSetRealtime(self, enabled):
+        """读屏页「实时自动填入」总开关：同时开/关自动读屏(autoScan) + 自动填入(autoFill)。"""
+        on = bool(enabled)
+        if hasattr(self.win, "flow"):
+            self.win.flow.set_auto_cfg("autoScan", on)
+            self.win.flow.set_auto_fill(on)
+        if hasattr(self.win, "_tray_autofill"):
+            self.win._tray_autofill.setChecked(on)
+
     @pyqtSlot(str)
     def zxFillToRole(self, role_id):
         """读屏页「回填到所选角色」：把暂存写入下拉框所选角色（与悬浮窗「填入」同一条后端写入路径）。"""
@@ -248,6 +282,24 @@ class Native(QObject):
         """读屏页「识别当前画面 / 识别资源」识别完成后自动填入（autoFill 开着时由网页 onZxScan 触发）。"""
         if hasattr(self.win, "flow") and self.win.flow is not None:
             self.win.flow.auto_fill_scan(role_id)
+
+    @pyqtSlot()
+    def zxAddRoleBegin(self):
+        """编辑页「添加角色」打开：清空剪贴板并进入 UID/昵称自动分类填入模式。"""
+        if hasattr(self.win, "flow") and self.win.flow is not None:
+            self.win.flow.set_add_role_mode(True)
+
+    @pyqtSlot()
+    def zxAddRoleEnd(self):
+        """编辑页「添加角色」关闭/保存：清空剪贴板并恢复正常读屏流程。"""
+        if hasattr(self.win, "flow") and self.win.flow is not None:
+            self.win.flow.set_add_role_mode(False)
+
+    @pyqtSlot()
+    def zxAddRoleHeartbeat(self):
+        """添加角色弹窗打开期间的心跳：只要弹窗还在就续期，防止看门狗误退出。"""
+        if hasattr(self.win, "flow") and self.win.flow is not None:
+            self.win.flow.refresh_add_role_mode()
 
     @pyqtSlot()
     def zxStartSession(self):
@@ -422,9 +474,15 @@ class Native(QObject):
                         time.sleep(0.1)
                     if self._game_front(game):
                         time.sleep(0.35)   # 游戏刚回到前台，等一帧画完
+        ov = getattr(getattr(self.win, "flow", None), "overlay", None)
+        hide_ov = bool(ov is not None and not getattr(ov, "_capture_excluded", False) and ov.isVisible())
+        if hide_ov:
+            ov.hide()
         try:
             bgr = screen_reader.capture_game_window()
         finally:
+            if hide_ov:
+                ov.show()
             if win32gui is not None:
                 for h in hid:
                     try:
@@ -737,16 +795,24 @@ JS_SHIM = r"""
     if(op==='setKeys') n.zxSetKeys(arg);
     else if(op==='recordKey') n.zxRecordKey(arg);
     else if(op==='setOverlay') { try{ var o=JSON.parse(arg); n.zxSetOverlay(!!o.enabled,!!o.top); }catch(e){} }
+    else if(op==='startMatch') n.zxStartMatch();
     else if(op==='saveMatch') n.zxSaveMatch(arg);
+    else if(op==='importMatch') n.zxImportMatch(String(arg||''));
+    else if(op==='listBackups') n.zxListBackups();
+    else if(op==='restoreBackup') n.zxRestoreBackup(String(arg||''));
     else if(op==='cancelMatch') n.zxCancelMatch();
     else if(op==='clearStaged') n.zxClearStaged();
     else if(op==='setAutoFill') n.zxSetAutoFill(!!arg);
+    else if(op==='setRealtime') n.zxSetRealtime(!!arg);
     else if(op==='setCurRole') n.zxSetCurRole(String(arg||''));
     else if(op==='fillToRole') n.zxFillToRole(String(arg||''));
     else if(op==='autoFillScan') n.zxAutoFillScan(String(arg||''));
     else if(op==='startSession') n.zxStartSession();
     else if(op==='pauseSession') n.zxPauseSession();
     else if(op==='clearSession') n.zxClearSession();
+    else if(op==='addRoleBegin') n.zxAddRoleBegin();
+    else if(op==='addRoleEnd') n.zxAddRoleEnd();
+    else if(op==='addRoleHeartbeat') n.zxAddRoleHeartbeat();
   };
 
   refreshSaveDock();
@@ -773,9 +839,11 @@ JS_SHIM = r"""
     });
     n.zxStatus.connect(function(s){ try{ if(window.onZxStatus) window.onZxStatus(JSON.parse(s)); }catch(e){} });
     n.zxMatch.connect(function(s){ try{ if(window.onZxMatch) window.onZxMatch(JSON.parse(s)); }catch(e){} });
+    n.zxBackupList.connect(function(s){ try{ if(window.onZxBackupList) window.onZxBackupList(JSON.parse(s)); }catch(e){} });
     n.zxApplyStaged.connect(function(s){ try{ if(window.onZxApplyStaged) window.onZxApplyStaged(JSON.parse(s)); }catch(e){} });
     n.zxBindRole.connect(function(s){ try{ if(window.onZxBindRole) window.onZxBindRole(JSON.parse(s)); }catch(e){} });
     n.zxRoleJob.connect(function(s){ try{ if(window.onZxRoleJob) window.onZxRoleJob(JSON.parse(s)); }catch(e){} });
+    n.zxAddRoleCapture.connect(function(s){ try{ if(window.onZxAddRoleCapture) window.onZxAddRoleCapture(JSON.parse(s)); }catch(e){} });
     n.zxKeys.connect(function(s){ try{ if(window.onZxKeys) window.onZxKeys(JSON.parse(s)); }catch(e){} });
     n.zxOverlayCfg.connect(function(s){ try{ if(window.onZxOverlayCfg) window.onZxOverlayCfg(JSON.parse(s)); }catch(e){} });
     n.requestFolder();
@@ -903,9 +971,11 @@ class Win(QMainWindow):
         self.flow = zx_flow.ZxFlow(self, self.native, BASELINE_FILE, srv.DATA, save_cfg)
         self.flow.status.connect(self.native.zxStatus)
         self.flow.matchReady.connect(self.native.zxMatch)
+        self.flow.backupList.connect(self.native.zxBackupList)
         self.flow.applyStaged.connect(self.native.zxApplyStaged)
         self.flow.bindRole.connect(self.native.zxBindRole)
         self.flow.roleJob.connect(self.native.zxRoleJob)
+        self.flow.addRoleCapture.connect(self.native.zxAddRoleCapture)
         self.flow.keyRecorded.connect(self.native.zxKeys)
         self.flow.overlayConfig.connect(self.native.zxOverlayCfg)
         self.flow.hotkeyAction.connect(self.flow.dispatch_combo)

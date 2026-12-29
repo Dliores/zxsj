@@ -12,7 +12,7 @@ function roleChipsHTML(node){
       '<input class="rn" type="text" data-edit="role-name" data-node="'+node.id+'" data-ci="'+ci+'" value="'+esc(c.name)+'" title="角色昵称">'+
       '<input class="ru" type="text" data-edit="role-uid" data-node="'+node.id+'" data-ci="'+ci+'" value="'+esc(c.uid||'')+'" placeholder="UID" title="UID（可填可不填）">'+
       '<select class="rj" data-edit="role-job" data-node="'+node.id+'" data-ci="'+ci+'" title="职业（可填可不填）">'+jobOptions(c.job)+'</select>'+
-      '<button class="zx-del dbl" data-dbl="del-role" data-node="'+node.id+'" data-ci="'+ci+'" title="双击删除角色">✕</button></div>';
+      '<button class="zx-del dbl" data-dbl="del-role" data-node="'+node.id+'" data-ci="'+ci+'" title="双击弹出确认删除角色（同时清除该角色全部数据）">✕</button></div>';
   });
   s+='<button class="zx-mini dbl" data-dbl="add-role" data-node="'+node.id+'" title="点击添加角色（昵称 + 可选 UID/职业）">＋ 添加角色</button></div>';
   return s;
@@ -35,7 +35,7 @@ function nodeEditHead(node,isRoot){
     '<input type="number" class="ord-input" data-edit="node-ord" data-node="'+node.id+'" value="'+(node.ord||'')+'" min="1" max="9999" title="排号：数字小的排前面（打卡/总览/编辑都按这个顺序）">'+
     '<input type="text" data-edit="node-name" data-node="'+node.id+'" value="'+esc(node.name)+'">'+
     '<button class="zx-mini" data-act="add-child" data-node="'+node.id+'" title="在当前大区下新增一个下级合区">+ 增加大区</button>'+
-    (isRoot?'<button class="zx-del dbl" data-dbl="del-node" data-node="'+node.id+'" title="双击删除大区">✕</button>':'')+
+    (isRoot?'<button class="zx-del dbl" data-dbl="del-node" data-node="'+node.id+'" title="双击弹出确认删除大区（含下级角色与全部数据）">✕</button>':'')+
     '</div>'+roleChipsHTML(node)+mcEditRow(node)+'</div>';
   return h;
 }

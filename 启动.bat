@@ -3,10 +3,8 @@ cd /d "%~dp0"
 
 rem Use pythonw.exe so no black console window appears.
 rem Logs go to app.log instead. Content of this file must stay ASCII-only.
-set "PYW="
-set "PY="
-for %%P in (pythonw.exe) do set "PYW=%%~$PATH:P"
-for %%P in (python.exe) do set "PY=%%~$PATH:P"
+set "PYW=H:\python\pythonw.exe"
+set "PY=H:\python\python.exe"
 
 if not "%PYW%"=="" (
     start "" "%PYW%" "%~dp0launch.pyw"
@@ -23,5 +21,5 @@ if not "%PY%"=="" (
     exit /b 0
 )
 
-echo Python not found in PATH. Please install Python 3 and add it to PATH.
+echo Python not found. Expected H:\python\python.exe
 pause

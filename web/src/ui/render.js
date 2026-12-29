@@ -12,7 +12,8 @@ function render(keepScroll){
   const oldOv=document.getElementById('ovWrap');
   const ovL=keepScroll&&oldOv?oldOv.scrollLeft:0, ovT=keepScroll&&oldOv?oldOv.scrollTop:0;
   const y=keepScroll?(window.scrollY||document.documentElement.scrollTop):0;
-  if(tab==='task') body.innerHTML=statHTML()+taskViewHTML();
+  if(checkMode&&(tab==='task'||tab==='role')) body.innerHTML=statHTML()+checkViewHTML();
+  else if(tab==='task') body.innerHTML=statHTML()+taskViewHTML();
   else if(tab==='role') body.innerHTML=statHTML()+roleViewHTML();
   else if(tab==='dungeon') body.innerHTML=dungeonViewHTML();
   else if(tab==='auction') body.innerHTML=auctionViewHTML();
@@ -58,8 +59,9 @@ function bindOvSlider(){
 }
 function modeSwitchHTML(){
   return '<div class="zx-toolbar">'+
-    '<button class="zx-btn '+(mode==='daily'?'on':'')+'" data-act="mode" data-mode="daily">日常（每日 8 点重置）</button>'+
-    '<button class="zx-btn '+(mode==='weekly'?'on':'')+'" data-act="mode" data-mode="weekly">周常（周三 8 点重置）</button>'+
+    '<button class="zx-btn '+(mode==='daily'&&!checkMode?'on':'')+'" data-act="mode" data-mode="daily">日常（每日 8 点重置）</button>'+
+    '<button class="zx-btn '+(mode==='weekly'&&!checkMode?'on':'')+'" data-act="mode" data-mode="weekly">周常（周三 8 点重置）</button>'+
+    '<button class="zx-btn '+(checkMode?'on':'')+'" data-act="check-mode" title="按单项任务查所有角色的完成进度（0-上限）；未录入显示 0-0">未完成检查</button>'+
   '</div>';
 }
 function weekdayCN(str){ const [y,m,d]=str.split('-').map(Number); return ['周日','周一','周二','周三','周四','周五','周六'][new Date(Date.UTC(y,m-1,d)).getUTCDay()]; }

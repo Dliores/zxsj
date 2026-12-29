@@ -8,18 +8,39 @@ document.addEventListener('dblclick',function(e){
   if(add){ e.preventDefault(); openRoleModal(add.dataset.node); return; }
   const del=e.target.closest('[data-dbl="del-role"]');
   if(del){
-    e.preventDefault(); const f=findNode(del.dataset.node);
+    e.preventDefault(); e.stopPropagation();
+    const f=findNode(del.dataset.node);
     if(!f) return; const ci=+del.dataset.ci, c=f.node.roles[ci];
-    if(c && confirm('双击确认删除角色「'+c.name+'」？')){ f.node.roles.splice(ci,1); save(); render(); toast('已删除角色'); }
+    if(!c) return;
+    openDeleteConfirm('确认删除角色',
+      '即将删除角色「'+esc(c.name)+'」'+(c.uid?'（UID '+esc(c.uid)+'）':'')+'。<br>'+
+      '将<b>同时清除</b>该角色的打卡记录、读屏时间戳、副本进度 / 掉落、计划与多开组引用；删除前系统会自动备份存档（data.json.prev）。此操作不可撤销。',
+      function(){
+        const n=purgeRoleData([c.id]);
+        f.node.roles.splice(ci,1);
+        save(); render();
+        toast('已删除角色「'+c.name+'」，并清除 '+n+' 项关联数据');
+      });
     return;
   }
   const dn=e.target.closest('[data-dbl="del-node"]');
   if(dn){
-    e.preventDefault(); const f=findNode(dn.dataset.node);
+    e.preventDefault(); e.stopPropagation();
+    const f=findNode(dn.dataset.node);
     if(!f) return;
     const arr=f.parent?f.parent.children:f.acc.regions;
     const idx=arr.findIndex(n=>n.id===f.node.id);
-    if(confirm('双击确认删除「'+f.node.name+'」及其全部下级和角色？')){ arr.splice(idx,1); save(); render(); toast('已删除大区'); }
+    if(idx<0) return;
+    const ids=collectNodeRoleIds(f.node);
+    openDeleteConfirm('确认删除大区',
+      '即将删除「'+esc(f.node.name)+'」及其全部下级与 <b>'+ids.length+'</b> 个角色。<br>'+
+      '将<b>同时清除</b>这些角色的打卡记录、读屏时间戳、副本进度 / 掉落、计划与多开组引用；删除前系统会自动备份存档（data.json.prev）。此操作不可撤销。',
+      function(){
+        const n=purgeRoleData(ids);
+        arr.splice(idx,1);
+        save(); render();
+        toast('已删除「'+f.node.name+'」（'+ids.length+' 个角色），并清除 '+n+' 项关联数据');
+      });
     return;
   }
 });
@@ -32,7 +53,7 @@ document.addEventListener('click',function(e){
   if(addRoleEl){ openRoleModal(addRoleEl.dataset.node); return; }
   if(e.target.closest('[data-act="role-search-clear"]')){ roleQuery=''; render(true); return; }
   if(e.target.closest('[data-act="ov-search-clear"]')){ ovQuery=''; render(true); return; }
-  if(e.target.closest('#taskSel') || e.target.closest('#taskSelSide') || e.target.closest('#roleSel')) return;
+  if(e.target.closest('#taskSel') || e.target.closest('#taskSelSide') || e.target.closest('#taskSelCheck') || e.target.closest('#roleSel')) return;
   const actEl=e.target.closest('[data-act]');
   if(!actEl) return;
   const act=actEl.dataset.act, ai=+actEl.dataset.ai;
@@ -293,7 +314,10 @@ document.addEventListener('click',function(e){
     return;
   }
   if(act==='ov-col-reset'){ ovColOrder=null; render(); return; }
-  if(act==='mode'){ mode=actEl.dataset.mode; taskId=''; viewDate=todayStr(0); viewWeek=weekKeyOf(viewDate); render(); return; }
+  if(act==='mode'){ checkMode=false; mode=actEl.dataset.mode; taskId=''; viewDate=todayStr(0); viewWeek=weekKeyOf(viewDate); render(); return; }
+  if(act==='check-mode'){ checkMode=!checkMode; render(); return; }
+  if(act==='check-task'){ checkTaskKey=actEl.dataset.v; render(); return; }
+  if(act==='check-filter'){ checkFilter=actEl.dataset.v; render(); return; }
   if(act==='prev'){ if(mode==='daily') viewDate=shiftDate(viewDate,-1); else viewWeek=shiftDate(viewWeek,-7); render(); return; }
   if(act==='next'){ if(mode==='daily') viewDate=shiftDate(viewDate,1); else viewWeek=shiftDate(viewWeek,7); render(); return; }
   if(act==='today'){ viewDate=todayStr(0); viewWeek=weekKeyOf(viewDate); render(); return; }
@@ -459,12 +483,29 @@ document.addEventListener('click',function(e){
     toast(n?('已回填 '+n+' 条（'+src+'）'):'没有可回填的行');
     render(); return;
   }
+  if(act==='scr-realtime'){
+    const on=!!actEl.checked;
+    if(typeof zxNativeOp==='function') zxNativeOp('setRealtime', on);
+    if(zxStatus){ zxStatus.auto = zxStatus.auto || {}; zxStatus.auto.scan = on; zxStatus.auto.fill = on; }
+    screenRefresh();
+    toast(on?'已开启实时自动填入：自动读屏 + 识别通过后直接写入，读屏页与悬浮窗实时同步；手动「填入」按钮保留作兜底':'已切换为手动模式：自动读屏与自动填入已关闭，识别结果暂存后需手动点「填入 / 回填」');
+    return;
+  }
   if(act==='scr-autofill'){
     const on=!!actEl.checked;
     if(typeof zxNativeOp==='function') zxNativeOp('setAutoFill', on);
     if(zxStatus){ zxStatus.auto = zxStatus.auto || {}; zxStatus.auto.fill = on; }
     screenRefresh();
     toast(on?'已开启自动填入：截图识别（双验 + 指纹 + 置信度≥0.75）以及「识别当前画面 / 识别资源 / 自动读屏」识别完成（指纹 + 置信度≥0.75）都会直接写入 data.json；不通过仍只暂存':'已关闭自动填入：识别结果只暂存，需手动填入');
+    return;
+  }
+  if(act==='scr-fold-result'){
+    if(typeof zxResultFold!=='undefined'){
+      zxResultFold = !zxResultFold;
+      try{ localStorage.setItem('zxResultFold', zxResultFold?'1':'0'); }catch(e){}
+      screenRefresh();
+      toast(zxResultFold?'识别明细已折叠（只显示摘要）':'识别明细已展开');
+    }
     return;
   }
   if(act==='scr-dock-side'){
@@ -505,12 +546,58 @@ document.addEventListener('click',function(e){
     if(typeof zxNativeOp==='function') zxNativeOp('setKeys', JSON.stringify({capture:['F8'],reset:['F9'],bind:['F10'],match:['F11']}));
     return;
   }
+  if(act==='scr-backup-open'){
+    const m=document.getElementById('backupModal'); if(m) m.classList.add('show');
+    if(typeof zxNativeOp==='function') zxNativeOp('listBackups');
+    return;
+  }
+  if(act==='scr-backup-restore'){
+    const file=actEl.dataset.file||'', withData=actEl.dataset.data==='1';
+    if(!confirm((withData?'回滚任务匹配基底，并恢复该旧档当时的整个存档？':'只回滚任务匹配基底（不改动角色/任务存档）？')+'\n\n'+file)){ return; }
+    if(typeof zxNativeOp==='function') zxNativeOp('restoreBackup', JSON.stringify({file:file, restoreData:withData}));
+    toast('已提交旧档回滚，请查看读屏状态流水');
+    return;
+  }
+  if(act==='scr-match-mode'){
+    if(zxStatus && zxStatus.matchMode){
+      zxMatch=null;
+      if(typeof zxNativeOp==='function') zxNativeOp('cancelMatch');
+      toast('已退出任务匹配模式');
+    }else{
+      zxMatch=null;
+      if(typeof zxNativeOp==='function') zxNativeOp('startMatch');
+      toast('任务匹配已开启：其它识别暂停、剪贴板已清空，请切到游戏目标分类页按 Alt+PrtSc 截图');
+    }
+    screenRefresh();
+    return;
+  }
   if(act==='scr-match-save'){ zxSaveMatchFromPage(); return; }
   if(act==='scr-match-cancel'){
     zxMatch=null;
     if(typeof zxNativeOp==='function') zxNativeOp('cancelMatch');
     screenRefresh();
     toast('已取消本次任务匹配');
+    return;
+  }
+  if(act==='scr-match-export'){
+    if(!zxMatch){ toast('请先按 Alt+PrtSc 截图加载特征'); return; }
+    const out = {
+      track:zxMatch.track, category:zxMatch.category,
+      rows:(zxMatch.rows||[]).map(function(r){ return {row:r.row, fpHex:r.fpHex, sim:r.sim, changed:r.changed, val:r.val, status:r.status, taskId:r.taskId, name:r.name, max:r.max}; }),
+      weeklyTasks:(data.tasks.weekly||[]).map(function(t){ return {id:t.id, name:t.name, alias:t.alias, max:t.max, track:t.track}; }),
+    };
+    const blob = new Blob([JSON.stringify(out,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'match_features_'+String(zxMatch.track||'zx')+'.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+    toast('已导出逐行特征与设置任务池');
+    return;
+  }
+  if(act==='scr-match-import'){
+    const inp = document.getElementById('zxMatchFile');
+    if(inp) inp.click();
     return;
   }
   if(act==='clear-ex'){ if(confirm('清空所有打卡记录？账号和任务保留，全部角色会恢复为未完成。')){ data.exceptions={daily:{},weekly:{}}; save(); toast('已清空打卡记录，全部恢复未完成'); render(); } return; }
@@ -573,6 +660,7 @@ document.addEventListener('change',function(e){
     if(el.value===''||!(v>0)) delete manualSilver[name]; else manualSilver[name]=v;
     saveManualSilver(); toast('银价已更新：'+name+(v>0?' '+v+' 元/万银':'（恢复自动）')); render(true); return;
   }
+  if(el.id==='taskSelCheck'){ checkTaskKey=el.value; render(); return; }
   if(el.id==='taskSel'||el.id==='taskSelSide'){ taskId=el.value; render(); return; }
   if(el.id==='detailSel'){ detailGroup=el.value; render(); return; }
   if(el.id==='scrRoleSel'){ zxRolePick=el.value; if(typeof zxRefreshDock==='function') zxRefreshDock(true); if(typeof zxPushOverlayRole==='function') zxPushOverlayRole(); return; }   /* 手动改回填目标角色；下次 UID 命中会再自动切回 */
@@ -733,6 +821,42 @@ document.getElementById('fileImport').addEventListener('change',function(e){
       data=d; viewDate=todayStr(0); viewWeek=weekKeyOf(viewDate); taskId=''; openNodes.clear();
       save(); toast('导入成功'); render();
     }catch(err){ toast('导入失败：'+err.message); }
+    e.target.value='';
+  };
+  rd.readAsText(f,'utf-8');
+});
+
+const backupCloseBtn=document.getElementById('backupClose');
+if(backupCloseBtn) backupCloseBtn.addEventListener('click',function(){
+  const m=document.getElementById('backupModal'); if(m) m.classList.remove('show');
+});
+
+/* 任务匹配：导入 AI / 本地算出的对应关系（只回填表格，必须人工点「确定保存更改」才写入） */
+document.addEventListener('change',function(e){
+  if(!e.target || e.target.id!=='zxMatchFile') return;
+  const f=e.target.files && e.target.files[0];
+  if(!f) return;
+  const rd=new FileReader();
+  rd.onload=function(){
+    try{
+      if(!zxMatch) throw new Error('请先截图加载特征');
+      const obj=JSON.parse(rd.result);
+      const byRow={};
+      (obj.rows||[]).forEach(function(r){ if(r && r.row!=null) byRow[+r.row]=r; });
+      let n=0;
+      (zxMatch.rows||[]).forEach(function(r,i){
+        const u=byRow[+r.row];
+        if(!u) return;
+        if(u.taskId) r.taskId=String(u.taskId);
+        if(u.name){ r.name=String(u.name); r.importedName=String(u.name); }
+        if(u.max!=null){ r.max=+u.max; r.importedMax=+u.max; }
+        if(u.fpHex||u.fp) r.fpHex=u.fpHex||u.fp;
+        n++;
+      });
+      if(!n) throw new Error('没有可用的行对应关系');
+      if(typeof screenRefresh==='function') screenRefresh();
+      toast('已回填 '+n+' 行匹配建议，请人工核对后点「确定保存更改」');
+    }catch(err){ toast('导入匹配失败：'+err.message); }
     e.target.value='';
   };
   rd.readAsText(f,'utf-8');

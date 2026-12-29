@@ -46,6 +46,7 @@
     <label><span>昵称</span><input id="roleNameIn" maxlength="24" placeholder="角色昵称"></label>
     <label><span>UID <small>（可填可不填）</small></span><input id="roleUidIn" maxlength="32" placeholder="游戏 UID，可留空"></label>
     <label><span>职业 <small>（可填可不填）</small></span><select id="roleJobIn"></select></label>
+    <div class="zx-note" id="roleClipHint" style="margin:0 0 12px">已清空剪贴板：切回游戏复制 <b>UID</b> 与 <b>昵称</b> 即自动分类填入，点「添加」后再次清空</div>
     <div class="zx-modal-act"><button id="roleCancel">取消</button><button id="roleOk" class="ok">添加</button></div>
   </div>
 </div>
@@ -57,6 +58,21 @@
     <div class="acc-reg-list" id="accRegList"></div>
     <div class="acc-reg-bar"><button id="accSelAll">全选 5 大区</button><button id="accSelNone">全不选</button></div>
     <div class="zx-modal-act"><button id="accCancel">取消</button><button id="accOk" class="ok">添加</button></div>
+  </div>
+</div>
+<div class="zx-modal" id="delConfirmModal">
+  <div class="zx-modal-card">
+    <h3 id="delConfirmTitle">确认删除</h3>
+    <div class="zx-note" id="delConfirmBody" style="margin:0 0 12px"></div>
+    <div class="zx-modal-act"><button id="delConfirmCancel">取消</button><button id="delConfirmOk" class="danger">确认删除</button></div>
+  </div>
+</div>
+<div class="zx-modal" id="backupModal">
+  <div class="zx-modal-card" style="max-width:660px">
+    <h3>任务匹配旧档 · 按时间与改动回滚</h3>
+    <div class="zx-note" style="margin:0 0 10px">每次点「确定保存更改」前自动留旧档（保留最近 10 份，含当时的基线指纹与存档快照）。选一份旧档可只回滚任务匹配基底，或同时恢复当时的整个存档。</div>
+    <div id="backupList" style="max-height:52vh;overflow:auto"></div>
+    <div class="zx-modal-act"><button id="backupClose">关闭</button></div>
   </div>
 </div>
 <script src="./src/data/presets.js"></script>

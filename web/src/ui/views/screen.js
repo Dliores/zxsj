@@ -7,6 +7,7 @@ let zxStatus = null;
 let zxKeys = null;
 let zxOverlayCfg = {enabled:true, top:true};
 let zxMatch = null;
+let zxBackups = [];
 let zxRolePick = '';   // 回填目标角色 id：跟随当前 UID 角色自动切换，没有当前角色就留空；也可手动在下拉框改
 let zxAutoUid = '';    // 最近一次同步用的完整 UID（避免重复切换/重复提示；也用于判断当前角色何时消失）
 let zxLastApply = null;   // 上一次填入/自动填入的撤销快照（供「撤销上次填入」恢复旧值）
@@ -16,6 +17,13 @@ let zxDockSide = 'right';
 try{ if(localStorage.getItem('zxDockSide')==='left') zxDockSide='left'; }catch(e){}
 let zxDockKey = '';           // 已渲染卡片的「角色|任务范围」签名：状态刷新时只在变了才重绘
 let zxLastOverlayBrief = '';  // 上次推给原生悬浮窗的当前角色信息（避免重复发送）
+let zxResultFold = false;     // 读屏页「识别明细」是否折叠（只影响展示，不影响识别/写入）
+try{ if(localStorage.getItem('zxResultFold')==='1') zxResultFold=true; }catch(e){}
+function zxResultFoldBar(){
+  return '<div class="zx-toolbar zx-screen-bar" style="margin-bottom:6px">'+
+    '<button class="zx-btn" data-act="scr-fold-result">'+(zxResultFold?'▸ 展开识别明细':'▾ 收起识别明细')+'</button>'+
+    '<span class="zx-note" style="margin:0">'+(zxResultFold?'明细已折叠，只显示摘要；点按钮展开':'识别明细可折叠，收起后只留摘要')+'</span></div>';
+}
 
 function zxDockSpan(){ return (typeof detailSpan!=='undefined') ? detailSpan : 'all'; }
 function zxSetDockSide(v){
@@ -40,8 +48,8 @@ function zxCurRole(){
   return null;
 }
 function zxCurDockEmptyHTML(){
-  return '<div class="scr-dock-empty">还没有当前角色。在游戏里<b>复制角色 UID</b>（或 8 秒内复制文字昵称完成配对），'+
-    '这里会显示他的周活跃、日常 / 周常完成度和资源；同样的内容也会显示在悬浮窗。</div>';
+  return '<div class="scr-dock-empty">还没有当前角色。在游戏里<b>复制角色 14 位 UID</b>，已绑定角色即开始自动识别（星历3步 / 背包3步 / 风云1步）；'+
+    '未绑定时 <b>20 秒内</b>复制文字昵称可自动绑定，超时会清空剪贴板，需在「编辑 → 添加角色」人工绑定后重新复制 UID。这里会显示周活跃、日常 / 周常完成度和资源，同样的内容也会显示在悬浮窗。</div>';
 }
 function zxCurDockBodyHTML(){
   const hit = zxCurRole();
@@ -122,9 +130,13 @@ function zxCurRoleBrief(){
     res.push('清辉寻珍玉 包裹 '+(st.qingBag==null?'—':st.qingBag)+' / 仓库 '+(st.qingStore==null?'—':st.qingStore));
   }
   const bagCap = +((st.bag||{}).cap)||0;
-  if(bagCap>0) res.push((dungeonCfg().dropName||'银两袋')+' '+st.bag.got+'/'+bagCap);
+  const bagName = dungeonCfg().dropName||'银两袋';
+  const capList=(st.resItems||[]).filter(i=>i.set);
+  /* 资源上限里已录了同名项（如「每周银两袋 6/10」）时，以读屏值为准，
+     不再重复显示副本统计那行（否则会出现 0/10 与 6/10 并存） */
+  if(bagCap>0 && !capList.some(i=>i.name===bagName)) res.push(bagName+' '+st.bag.got+'/'+bagCap);
   if(st.silverOwn!==null && st.silverOwn!==undefined) res.push('包裹银两 '+moneyStr(st.silverOwn));
-  const capParts=(st.resItems||[]).filter(i=>i.set).map(i=>i.name+' '+(i.got==null?0:i.got)+'/'+(i.max==null?'—':i.max));
+  const capParts=capList.map(i=>i.name+' '+(i.got==null?0:i.got)+'/'+(i.max==null?'—':i.max));
   if(capParts.length) res.push('上限：'+capParts.join(' · '));
   if(res.length) L.push('资源：'+res.join(' · '));
   return L.join('\n');
@@ -167,6 +179,13 @@ function zxCurRoleCardData(){
   };
   const rb=hit.role.bag||{}, item=rb.item||{}, money=rb.money||{};
   const bagCap=+((st.bag||{}).cap)||0, bagGot=+((st.bag||{}).got)||0;
+  const bagName=(dungeonCfg().dropName||'银两袋');
+  const resItems=(st.resItems||[]).filter(function(i){ return i.set; }).map(function(i){
+    return {name:i.name, got:(i.got==null?0:i.got), max:(i.max==null?null:i.max), full:!!i.full};
+  });
+  /* 悬浮窗资源卡：资源上限已有与副本掉落同名项（如「每周银两袋 6/10」）时，
+     以读屏值为准，隐藏副本统计那行，避免同一物品出现「0/10」和「6/10」两条冲突显示 */
+  const bagDup=resItems.some(function(i){ return i.name===bagName; });
   return {v:1, role:role, readAt:readAt,
     act:{total:st.w.total, target:st.w.target, gap:st.w.gap,
       dGot:st.w.dGot, dFull:st.w.dFull, wGot:st.w.wGot, wFull:st.w.wFull,
@@ -177,12 +196,10 @@ function zxCurRoleCardData(){
     res:{
       qing:(st.qingBag!=null||st.qingStore!=null)?{bag:(st.qingBag==null?null:st.qingBag),
         store:(st.qingStore==null?null:st.qingStore)}:null,
-      bagName:(dungeonCfg().dropName||'银两袋'), bagGot:bagGot, bagCap:bagCap,
+      bagName:bagName, bagGot:(bagDup?0:bagGot), bagCap:(bagDup?0:bagCap),
       silverText:(st.silverOwn!==null&&st.silverOwn!==undefined)?moneyStr(st.silverOwn):'',
       jadeText:(st.jadeOwn!==null&&st.jadeOwn!==undefined)?String(st.jadeOwn):'',
-      items:(st.resItems||[]).filter(function(i){ return i.set; }).map(function(i){
-        return {name:i.name, got:(i.got==null?0:i.got), max:(i.max==null?null:i.max), full:!!i.full};
-      })
+      items:resItems
     }};
 }
 function zxPushOverlayRole(force){
@@ -318,9 +335,10 @@ function screenResultHTML(){
   const st = (zxStatus && zxStatus.staged) || [];
   /* 没点「识别当前画面」时展示后端暂存区（复制 UID 后按 PrtSc / Alt+PrtSc 截图累计的结果） */
   if(!r && st.length){
-    let s = '<div class="zx-note">当前暂存 <b>'+st.length+'</b> 项（来自 PrtSc / Alt+PrtSc 截图识别，尚未写入）：'+
-      '点「回填到所选角色」或托盘「提交暂存」才会写进 data.json。</div>'+
-      '<div class="zx-sec"><table class="zx-tbl"><thead><tr><th>任务</th><th>进度</th><th>状态</th><th>置信度</th></tr></thead><tbody>';
+    let s = zxResultFoldBar()+'<div class="zx-note">当前暂存 <b>'+st.length+'</b> 项（来自 PrtSc / Alt+PrtSc 截图识别，尚未写入）：'+
+      '点「回填到所选角色」或托盘「提交暂存」才会写进 data.json。</div>';
+    if(zxResultFold) return s;
+    s += '<div class="zx-sec"><table class="zx-tbl"><thead><tr><th>任务</th><th>进度</th><th>状态</th><th>置信度</th></tr></thead><tbody>';
     st.forEach(function(row){
       const t = (data.tasks.weekly||[]).find(x=>x.id===row.taskId);
       const conf = +row.conf || 0;
@@ -335,12 +353,22 @@ function screenResultHTML(){
   const chk = r.check||{};
   const pc = r.panelCheck||null;
   const noPanel = r.error==='no_panel' || r.panel===false;
-  let s = '<div class="zx-note">窗口 '+esc((r.size||[]).join('×'))+' · 当前分类 <b>'+esc(r.category||'未知')+'</b>（'+esc(r.track||'')+'）'+
+  let s = zxResultFoldBar()+'<div class="zx-note">窗口 '+esc((r.size||[]).join('×'))+' · 当前分类 <b>'+esc(r.category||'未知')+'</b>（'+esc(r.track||'')+'）'+
     (r.activity!==undefined&&r.activity!==null?' · 本周修炼点约 <b>'+esc(r.activity)+'</b>':'')+
     ' · 基底 '+(chk.ok?'<span class="zx-ok">✓ 一致 v'+esc(chk.baselineVersion||0)+'</span>':'<span class="zx-err">✗ 已变更，需按匹配键更新</span>')+
     (pc?' · 特征核验 '+(pc.ok===false?'<span class="zx-err">✗</span>':'<span class="zx-ok">✓</span>'):'')+'</div>';
   if(pc && zxPanelCheckText(pc)){
     s += '<div class="zx-note">'+esc(zxPanelCheckText(pc))+'</div>';
+  }
+  if(zxResultFold){
+    if(noPanel && r.bag && r.bag.msg){
+      s += '<div class="zx-note zx-ok">当前画面是<b>包裹面板</b>：'+esc(r.bag.msg)+'（明细已折叠）</div>';
+    }else if(noPanel && r.fw && r.fw.msg){
+      s += '<div class="zx-note zx-ok">当前画面是<b>右侧风云箱子</b>：'+esc(r.fw.msg)+'（明细已折叠）</div>';
+    }else if(noPanel){
+      s += '<div class="zx-note zx-err">当前画面没有找到「星历 · 本周要务」面板（明细已折叠）</div>';
+    }
+    return s;
   }
   if(!noPanel) s += zxCharNote(r);
   if(noPanel){
@@ -417,6 +445,7 @@ function screenStatusHTML(){
     '<span class="'+(st.windowActive?'zx-warn':'zx-ok')+'">'+(st.windowActive?('采集中 · 剩余 '+esc(st.windowLeft)+'s · 第 '+esc(st.count)+' 次录入'):'待命')+'</span>'+
     '<span class="'+(ss.state==='running'?'zx-ok':(ss.state==='paused'?'zx-warn':''))+'">录入：'+esc(sessTxt)+'</span>'+
     '<span>绑定：'+(st.boundName?esc(st.boundName)+'（尾号 '+esc(st.boundUidTail)+'）':'未绑定 UID')+'</span>'+
+    ((cl && cl.hasUid && !st.boundName) ? '<span class="zx-warn">⚠ 此 UID 未绑定昵称，需要复制昵称（'+pairSec+' 秒内）；超时清空剪贴板并转人工绑定</span>' : '')+
     (st.verify && st.verify.job ? '<span>画面职业：'+esc(st.verify.job)+(st.verify.jobScore?('（'+Number(st.verify.jobScore).toFixed(2)+'）'):'')+'</span>' : ((st.verify && st.verify.jobExisting) ? '<span>角色职业：'+esc(st.verify.jobExisting)+'（已有，不判断）</span>' : ''))+
     '<span>UID+文字昵称：间隔需 ≤'+pairSec+' 秒'+(cl.clipEvent?' · 事件监听已启用':(' · 回退 '+((cl.clipEvents===0)?'轮询':'轮询')))+'</span>'+
     '<span>内存暂存 '+esc(st.stagedCount||0)+' 项（点「回填到所选角色」或悬浮窗「填入」写入）</span>'+
@@ -459,25 +488,55 @@ function _screenKeysHTML_legacy(){
   return s;
 }
 
+function zxMatchSpecHTML(){
+  const sp = (zxStatus && zxStatus.matchSpec) || null;
+  if(!sp) return '';
+  const ai = sp.aiAssist || {};
+  return '<details class="zx-note"><summary>功能说明（操作步骤 / 给 AI 的理解材料）</summary>'+
+    '<div><b>功能：</b>'+esc(sp.purpose||'')+'</div>'+
+    '<ol>'+((sp.humanSteps||[]).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join(''))+'</ol>'+
+    '<div><b>本地计算：</b>'+esc(sp.localCompute||'')+'</div>'+
+    '<div><b>AI 协助（按需）：</b>'+esc(ai.understand||'')+' '+esc(ai.optionalHook||'')+' '+esc(ai.offline||'')+'</div></details>';
+}
+function zxMatchTaskOpts(sel){
+  return (data.tasks.weekly||[]).map(function(x){
+    return '<option value="'+esc(x.id)+'" '+(x.id===sel?'selected':'')+'>'+esc(x.id+' · '+x.name)+'</option>';
+  }).join('');
+}
 function screenMatchHTML(){
-  if(!zxMatch) return '<div class="zx-sec"><h3>任务匹配（赛季更新）</h3><div class="zx-note">按匹配键（默认 F11）：第一次提示切换到需更新的分类页，第二次截图后在这里列出与基底不一致的行；改名、改上限会同步到「编辑」页的周常任务，点「确定保存更改」后才生效。</div></div>';
+  const inMode = !!(zxStatus && zxStatus.matchMode);
+  if(!zxMatch){
+    if(inMode) return '<div class="zx-sec"><h3>任务匹配 · 等待 Alt+PrtSc 截图</h3>'+
+      '<div class="zx-note">其它识别截图与自动读屏已停止，系统剪贴板已清空。请把游戏切到星历的目标分类页，按 <b>Alt+PrtSc</b>（或 PrtSc）截图：程序自动加载并做本地特征计算，随后按行号列出识别结果，供人工匹配设置中键入的周常任务。</div>'+
+      '<div class="zx-toolbar zx-screen-bar"><button class="zx-btn" data-act="scr-match-cancel">退出任务匹配</button></div>'+
+      zxMatchSpecHTML()+'</div>';
+    return '<div class="zx-sec"><h3>任务匹配（赛季更新）</h3>'+
+      '<div class="zx-note">赛季任务文字 / 字数 / 上限变动时，点上方「<b>任务匹配</b>」：其它识别暂停并清空剪贴板 → 游戏切到目标分类页按 <b>Alt+PrtSc</b> 截图 → 本地计算逐行特征 → 按行号人工对应设置中键入的周常任务并保存新基底。</div>'+
+      zxMatchSpecHTML()+'</div>';
+  }
   const m = zxMatch;
   const changed = (m.rows||[]).filter(r=>r.changed).length;
-  let s = '<div class="zx-sec"><h3>任务匹配 · '+esc(m.category)+'</h3>'+
-    '<div class="zx-note">共 '+((m.rows||[]).length)+' 行，与基底不一致 <b>'+changed+'</b> 行。请对照游戏画面填写具体任务名与上限，改动会同步到「编辑」页的周常任务；确认无误后点确定保存。</div>'+
+  let s = '<div class="zx-sec"><h3>任务匹配 · '+esc(m.category||'')+'</h3>'+
+    '<div class="zx-note">共 '+((m.rows||[]).length)+' 行，与基底不一致 <b>'+changed+'</b> 行。请按行号在下拉框中选择设置中已键入的周常任务；只有手动改动任务名或上限才会覆盖设置值。确认无误后点「确定保存更改」。</div>'+
     '<table class="zx-tbl"><thead><tr><th>行</th><th>基底相似度</th><th>对应周常任务</th><th>任务名 / 别称</th><th>上限</th></tr></thead><tbody>';
   (m.rows||[]).forEach(function(r,i){
     const task = (data.tasks.weekly||[]).find(x=>x.id===r.taskId);
-    const nm = (r.name||(task?task.name:''));
-    const opts = (data.tasks.weekly||[]).map(x=>'<option value="'+esc(x.id)+'" '+(x.id===r.taskId?'selected':'')+'>'+esc(x.id+' · '+x.name)+'</option>').join('');
+    const origNm = task ? (task.name||'') : (r.name||'');
+    const origMx = task ? (task.max||r.max||1) : (r.max||1);
+    const nm = r.importedName!==undefined ? r.importedName : origNm;
+    const mx = r.importedMax!==undefined ? r.importedMax : origMx;
     s += '<tr><td>'+r.row+'</td><td>'+(r.sim===null||r.sim===undefined?'新行':(r.changed?'<span class="zx-err">✗ '+Number(r.sim).toFixed(2)+'</span>':'<span class="zx-ok">✓ '+Number(r.sim).toFixed(2)+'</span>'))+'</td>'+
-      '<td><select data-mrow="'+i+'" data-mfield="taskId" class="zx-mini-sel">'+opts+'</select></td>'+
-      '<td><input type="text" data-mrow="'+i+'" data-mfield="name" value="'+esc(nm)+'" class="zx-mini-in"></td>'+
-      '<td><input type="number" min="1" max="999" data-mrow="'+i+'" data-mfield="max" value="'+esc(r.max||1)+'" class="zx-mini-num"></td></tr>';
+      '<td><select data-mrow="'+i+'" data-mfield="taskId" class="zx-mini-sel">'+zxMatchTaskOpts(r.taskId)+'</select></td>'+
+      '<td><input type="text" data-mrow="'+i+'" data-mfield="name" value="'+esc(nm)+'" data-orig="'+esc(origNm)+'" class="zx-mini-in"></td>'+
+      '<td><input type="number" min="1" max="999" data-mrow="'+i+'" data-mfield="max" value="'+esc(mx)+'" data-orig="'+esc(origMx)+'" class="zx-mini-num"></td></tr>';
   });
   s += '</tbody></table><div class="zx-toolbar zx-screen-bar">'+
     '<button class="zx-btn on" data-act="scr-match-save">确定保存更改</button>'+
-    '<button class="zx-btn" data-act="scr-match-cancel">取消</button></div></div>';
+    '<button class="zx-btn" data-act="scr-match-export">导出特征 JSON</button>'+
+    '<button class="zx-btn" data-act="scr-match-import">导入匹配 JSON</button>'+
+    '<input type="file" id="zxMatchFile" accept=".json,application/json" style="display:none">'+
+    '<button class="zx-btn" data-act="scr-match-cancel">取消</button></div>'+
+    zxMatchSpecHTML()+'</div>';
   return s;
 }
 
@@ -487,9 +546,11 @@ function screenViewHTML(){
   let s = '<div class="zx-sec"><h3>读屏识别 · 星历本周要务</h3>'+
     '<div class="zx-note">纯图色 + 数字模板与任务指纹，<b>不用 OCR、不用 AI</b>：四阈值投票抗背景灰度变化，行长条底色 + 徽章两套容错，活跃用进度条长度反推。'+
     '复制 UID 后按 <b>PrtSc</b> / <b>Alt+PrtSc</b> 截图，程序自动读剪贴板识别；回填目标会自动跳到这个 UID 对应的当前角色，没有对应角色时留空（不会默认选第一个角色）。'+
-    '剪贴板为<b>事件驱动即时读取</b>（另有 1 秒兜底）；复制 UID 后 <b>8 秒内</b>复制角色<b>文字昵称</b>会自动绑定「UID ↔ 昵称」；'+
-    '复制到与上次<b>不同的 UID</b> 时，会清空上一轮剪贴板文字 / 图片缓存与未写入暂存。'+
-    '默认结果先暂存内存，由托盘「提交暂存」或本页「回填到所选角色」写入；勾上 <b>识别通过后自动填入</b> 后，'+
+    '剪贴板为<b>事件驱动即时读取</b>（另有 1 秒兜底）；只认<b>固定 14 位 UID</b>，复制到<b>已绑定角色</b>的 UID 才开始按 <b>星历 3 步 / 背包 3 步 / 风云 1 步</b> 收录，'+
+    '未绑定时 <b>20 秒内</b>复制角色<b>文字昵称</b>可自动绑定（绑定与收录分开：绑定完需重新复制 UID 才开始收录）；'+
+    '20 秒内没复制昵称则<b>清空系统剪贴板</b>，需人工复制昵称 + UID 在「编辑 → 添加角色」完成绑定，再重新复制 UID。'+
+    '复制到与上次<b>不同的 UID</b> 时，也会清空系统剪贴板与上一轮文字 / 图片缓存及未写入暂存。'+
+    '<b>默认开启「实时自动填入」</b>（自动读屏 + 识别通过后直接写入，页面与悬浮窗实时同步）；也可在下方总开关切到手动模式，此时结果先暂存内存，由托盘「提交暂存」或本页「回填到所选角色」写入。'+
     '截图识别 + 角色名双验通过 + 指纹一致 + 置信度 ≥0.75 就直接写入 data.json（低置信 / 未通过双验仍只暂存并提示）。'+
     '同一开关下，点「<b>识别当前画面</b> / 识别资源」或自动读屏识别完成（指纹一致 + 置信度 ≥0.75）也会<b>直接写入当前角色 / 下拉框所选角色</b>，不用再点「回填到所选角色」。'+
     '任务名指纹与基底不符时整页暂停写入并提示重新匹配。'+
@@ -499,10 +560,14 @@ function screenViewHTML(){
       '<button class="zx-btn '+((zxStatus&&zxStatus.session&&zxStatus.session.state==='running')?'on':'')+'" data-act="scr-start" title="开始读取和录入：关联当前 UID 对应角色，开启自动读屏 + 自动填入（UID 需已绑定角色）">▶ 开始</button>'+
       '<button class="zx-btn '+((zxStatus&&zxStatus.session&&zxStatus.session.state==='paused')?'on':'')+'" data-act="scr-pause" title="暂停录入：继续读取并暂存，但不写入 data.json（点「开始」恢复写入）">⏸ 暂停</button>'+
       '<button class="zx-btn" data-act="scr-clear-val" title="清空当前值：清掉内存暂存 / 识别结果 / 当前 UID 关联，停止读取和写入，准备新一轮录入（不改 data.json 里角色数值）">清空</button>'+
+      '<button class="zx-btn '+((zxStatus&&zxStatus.matchMode)||zxMatch?'on':'')+'" data-act="scr-match-mode" title="赛季任务变更时：停止其它识别并清空剪贴板 → 游戏切到目标分类页按 Alt+PrtSc 截图 → 本地计算逐行特征 → 按行号人工匹配设置中键入的任务">任务匹配</button>'+
+      '<button class="zx-btn" data-act="scr-backup-open" title="查看任务匹配保存前自动留存的旧档，按时间与改动内容回滚">旧档 / 回滚</button>'+
       '<button class="zx-btn" data-act="scr-scan" title="临时最小化本窗口 → 截取游戏画面识别星历任务 → 自动恢复窗口；自动填入开着时识别完直接写入目标角色">识别当前画面</button>'+
       '<button class="zx-btn" data-act="scr-scan-ocr" title="临时最小化本窗口 → 截屏并调用独立子进程 OCR（约 7~15 秒）→ 自动恢复窗口；用完释放约 570MB 内存；自动填入开着时识别完直接写入目标角色">识别资源（慢）</button>'+
       '<select id="scrRoleSel" style="max-width:380px">'+screenRoleOptions()+'</select>'+
       '<button class="zx-btn on" data-act="scr-apply">回填到所选角色</button>'+
+      '<label class="zx-autofill" title="总开关（默认开）：同时开关「自动读屏」与「识别通过后自动填入」；关闭后仅保留手动填入，识别结果暂存内存">'+
+        '<input type="checkbox" data-act="scr-realtime" '+(((zxStatus&&zxStatus.auto&&zxStatus.auto.scan&&zxStatus.auto.fill))?'checked':'')+'> 实时自动填入</label>'+
       '<label class="zx-autofill" title="开启后：① 复制 UID + PrtSc / Alt+PrtSc 截图，识别通过（角色名双验 + 指纹一致 + 置信度≥0.75）；② 点「识别当前画面 / 识别资源」或自动读屏识别通过（指纹一致 + 置信度≥0.75）；两种情况都直接写入 data.json（当前周 / 今天），不通过仍只暂存，可手动核对填入">'+
         '<input type="checkbox" data-act="scr-autofill" '+(((zxStatus&&zxStatus.auto&&zxStatus.auto.fill))?'checked':'')+'> 识别通过后自动填入</label>'+
       '<button class="zx-btn" data-act="scr-undo" title="把上一次填入/自动填入改回旧值">撤销上次填入</button>'+
@@ -605,10 +670,12 @@ function onZxMacroStatus(msg){
   if(el) el.textContent = zxMacroText;
 }
 function onZxStatus(st){
+  const wasMatch = !!(zxStatus && zxStatus.matchMode);
   zxStatus = st;
   if(st.keys) zxKeys = st.keys;
   zxSyncRoleByUid(st.boundUid);   // 复制到库内 UID → 自动把回填目标切到该角色
-  screenRefresh();
+  if(wasMatch !== !!(st && st.matchMode) && typeof render==='function') render(true);
+  else screenRefresh();
 }
 function onZxKeys(obj){
   zxKeys = obj;
@@ -621,14 +688,34 @@ function onZxOverlayCfg(cfg){
 function onZxMatch(obj){
   zxMatch = obj;
   screenRefresh();
-  toast('任务匹配截图完成：'+((obj.category)||'')+'，请在下方确认更改');
+  toast('任务匹配特征已加载：'+((obj.category)||'')+'，请按行号人工匹配周常任务');
+}
+function zxRenderBackupList(){
+  const box = document.getElementById('backupList');
+  if(!box) return;
+  if(!zxBackups.length){ box.innerHTML='<div class="zx-note">暂无旧档。保存一次任务匹配后会自动生成。</div>'; return; }
+  box.innerHTML = zxBackups.map(function(b){
+    const ch = (b.changes||[]).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('');
+    return '<div class="zx-sec" style="margin:0 0 10px"><div>'+
+      '<b>'+esc(b.at||'')+'</b> · v'+esc(b.oldVersion)+' → v'+esc(b.newVersion)+
+      (b.track?(' · '+esc(b.track)):'')+' · '+esc(b.reason||'')+'</div>'+
+      '<details><summary>改动选项（'+((b.changes||[]).length)+' 项）</summary><ul style="margin:4px 0 8px">'+ch+'</ul></details>'+
+      '<div class="zx-toolbar zx-screen-bar">'+
+      '<button class="zx-btn" data-act="scr-backup-restore" data-file="'+esc(b.file)+'" data-data="0">只回滚任务匹配基底</button>'+
+      (b.hasData?'<button class="zx-btn on" data-act="scr-backup-restore" data-file="'+esc(b.file)+'" data-data="1">回滚基底 + 当时存档</button>':'')+
+      '</div></div>';
+  }).join('');
+}
+function onZxBackupList(obj){
+  zxBackups = (obj && obj.items) || [];
+  zxRenderBackupList();
 }
 function onZxBindRole(obj){
   const list = allRoles();
   const hit = list.find(x=>x.role.id===obj.roleId);
   if(!hit) return;
   hit.role.uid = obj.uid;
-  save();
+  save(true);
   /* 刚才 UID 还没绑定角色时下拉框是留空的；绑定后重新按当前 UID 对齐回填目标 */
   zxAutoUid = '';
   const curUid = (zxStatus && zxStatus.boundUid) || obj.uid;
@@ -804,18 +891,25 @@ function zxSaveMatchFromPage(){
   if(!zxMatch) return;
   const rows = [];
   (zxMatch.rows||[]).forEach(function(m,i){
-    const g = function(f){ const el=document.querySelector('[data-mrow="'+i+'"][data-mfield="'+f+'"]'); return el?el.value:''; };
+    const el = function(f){ return document.querySelector('[data-mrow="'+i+'"][data-mfield="'+f+'"]'); };
+    const g = function(f){ const e=el(f); return e?e.value:''; };
     const tid = g('taskId') || m.taskId;
-    let nm = String(g('name')||'').trim();
-    let mx = parseInt(g('max'),10);
+    const nmEl = el('name'), mxEl = el('max');
+    let nm = String(nmEl?nmEl.value:'').trim();
+    let mx = parseInt(mxEl?mxEl.value:'',10);
     if(!(mx>=1)) mx = 1;
     let t = (data.tasks.weekly||[]).find(x=>x.id===tid);
+    const nameEdited = nmEl && nm !== String(nmEl.dataset.orig||'');
+    const maxEdited = mxEl && mx !== parseInt(mxEl.dataset.orig||'0',10);
+    /* 只选对应关系时不覆盖设置里已键入的任务名/上限；只有主动改动输入框才覆盖 */
     if(!t){ t = {id:tid, name:nm||m.name||'新任务', alias:'', max:mx, track:zxMatch.track}; data.tasks.weekly.push(t); }
-    if(nm) t.name = nm;
-    t.max = mx;
-    rows.push({fp:m.fpHex, taskId:tid, name:nm||t.name, max:mx});
+    else {
+      if(nameEdited && nm) t.name = nm;
+      if(maxEdited) t.max = mx;
+    }
+    rows.push({fp:m.fpHex, taskId:tid, name:t.name, max:t.max||mx});
   });
-  save();
+  save(true);
   if(typeof zxNativeOp==='function') zxNativeOp('saveMatch', JSON.stringify({track:zxMatch.track, rows:rows}));
   zxMatch = null;
   render();

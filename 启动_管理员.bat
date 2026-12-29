@@ -1,20 +1,12 @@
 @echo off
 cd /d "%~dp0"
-set "PYW="
-set "PY="
-for %%P in (pythonw.exe) do set "PYW=%%~$PATH:P"
-for %%P in (python.exe) do set "PY=%%~$PATH:P"
+set "PYW=H:\python\pythonw.exe"
+set "PY=H:\python\python.exe"
 
 rem In-game hotkeys need the same privilege level as the game client.
 rem Exit any running tray instance before starting this file.
 net session >nul 2>&1
 if %ERRORLEVEL%==0 goto :elevated
-
-if "%PYW%"=="" if "%PY%"=="" (
-  echo Python not found in PATH. Please install Python 3 and add it to PATH.
-  pause
-  exit /b 0
-)
 
 echo Requesting administrator rights so hotkeys work inside the game...
 powershell -NoProfile -Command "Start-Process -FilePath '%PYW%' -ArgumentList 'app.py' -WorkingDirectory '%~dp0' -Verb RunAs"
@@ -40,5 +32,5 @@ if not "%PY%"=="" (
   exit /b 0
 )
 
-echo Python not found in PATH. Please install Python 3 and add it to PATH.
+echo Python not found. Expected H:\python\python.exe
 pause
