@@ -136,6 +136,21 @@ CLIP_MS = 1000       # 剪贴板兜底轮询间隔：正常情况下由 WM_CLIPB
 CLIP_IMG_WINDOW = 300  # 读到 UID 后这么久内，剪贴板里新出现的图片才当成本组截图（秒）
 MAX_CLIP_TEXT = 0      # 0 = 不限制，完整读取剪贴板文本
 AUTO_SCAN_MS = 1200  # 自动读屏差分间隔；画面未变则不跑图色识别
+FRAME_DIFF_RATIO = 0.0002   # 缩略灰度差分判变阈值（0.02% 像素明显变化即视为画面有变）
+FRAME_DIFF_FORCE_SEC = 5.0  # 连续静止超过 5 秒强制识别一次，防止缓慢变化漏读
+
+
+def _frame_sig(bgr):
+    """轻量画面签名：320x180 灰度缩略图（约 4ms），仅用于静止帧差分跳过识别。"""
+    if cv2 is None or bgr is None:
+        return None
+    try:
+        g = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        return cv2.resize(g, (320, 180), interpolation=cv2.INTER_AREA)
+    except Exception:
+        return None
+
+
 WM_CLIPBOARDUPDATE = 0x031D  # 剪贴板内容变化通知（AddClipboardFormatListener）
 SHOT_DIR_NAME = "zx_uid_shots"  # 手动截图的临时保存目录（系统 temp）
 
@@ -1616,7 +1631,8 @@ class ZxFlow(QObject):
         self._roles_cache, self._roles_cache_at = None, 0.0
         self._roles_stamp = None   # 角色表缓存对应的 data.json (mtime_ns, size)，落盘变化立即失效
         self.auto_role = None            # 剪贴板 UID 在库中命中的角色
-        self._auto_prev_sig = ""         # 星历面板区域画面签名（差分用）
+        self._auto_prev_sig = ""         # 自动读屏画面签名（差分用；多处清空点会强制下一帧重识别）
+        self._auto_last_scan_t = 0.0     # 上次真正提交后台识别的时间（5 秒保底用）
         self._auto_bag_msg = ""          # 上次自动读屏读到的包裹 / 风云浮层描述（去重 / 节流用）
         self._auto_bag_t = 0.0
         self._auto_job_t = 0.0           # 自动读屏里昵称→职业匹配的节流时间
@@ -3156,13 +3172,23 @@ class ZxFlow(QObject):
             return
         try:
             now = time.time()
-            # 每次抓当前整窗口，识别结果由暂存签名去重，画面变化会持续读屏
-            sig = ""
             bgr = self._grab_no_overlay(sr.capture_game_window)
             if bgr is None:
                 self._diag("自动读屏：capture_game_window 返回 None，未截取到窗口画面")
                 return
+            # 画面差分：静止帧只算 320x180 缩略签名（约 4ms），跳过后台全套图色识别；
+            # 连续静止超过 FRAME_DIFF_FORCE_SEC 秒强制识别一次，防止缓慢变化漏读。
+            sig = _frame_sig(bgr)
+            prev = getattr(self, "_auto_prev_sig", None)
+            last_t = getattr(self, "_auto_last_scan_t", 0.0)
+            if (sig is not None and isinstance(prev, np.ndarray)
+                    and prev.shape == sig.shape and now - last_t < FRAME_DIFF_FORCE_SEC):
+                changed = float((cv2.absdiff(sig, prev) > 12).mean())
+                if changed < FRAME_DIFF_RATIO:
+                    self._auto_prev_sig = sig
+                    return
             self._auto_prev_sig = sig
+            self._auto_last_scan_t = now
             do_job = now - getattr(self, "_auto_job_t", 0) > 4.0
             if do_job:
                 self._auto_job_t = now
