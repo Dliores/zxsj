@@ -1,0 +1,89 @@
+/* plan.css —— 「我的计划」勾选框 + 角色总览「在线组」状态总览（新工程新增；沿用 app.css 主题变量） */
+
+/* ===== 任务前的计划勾选框（data-act="plan-toggle"） ===== */
+.plan-cb{flex:none;width:18px;height:18px;line-height:16px;padding:0;border-radius:5px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--jade);
+  font-size:12px;font-weight:700;cursor:pointer;text-align:center;font-family:inherit}
+.plan-cb:hover{border-color:var(--jade-dim)}
+.plan-cb.on{background:var(--jade);border-color:var(--jade);color:var(--ink)}
+
+/* 角色总览明细卡片里的任务行：□ + 任务名 + 进度 */
+.rk .row .plan-cb{width:16px;height:16px;line-height:14px;font-size:11px;margin-right:6px}
+.rk .row .lbl{flex:1;min-width:0}
+.rk .row.planned{background:rgba(95,201,166,.06)}
+.rk .row.planned .lbl{color:var(--text)}
+
+/* 本周要务小项前的计划勾选框 */
+.wk-plan{flex:0 0 24px;width:24px;height:24px;border-radius:6px;border:1px solid var(--line);
+  background:var(--panel);color:var(--jade);font-size:13px;font-weight:700;cursor:pointer;padding:0}
+.wk-plan:hover{border-color:var(--jade-dim)}
+.wk-plan.on{background:var(--jade);border-color:var(--jade);color:var(--ink)}
+.wk-item.planned{box-shadow:inset 2px 0 0 var(--jade)}
+.wk-qing{font-size:11px;color:var(--jade);background:rgba(95,201,166,.08);border:1px solid var(--jade-dim);
+  border-radius:999px;padding:1px 8px}
+
+/* ===== 左侧「我的计划 · 提醒」 ===== */
+.sp-plan-period{font-weight:400;font-size:10px;color:var(--muted);letter-spacing:0;margin-left:2px}
+.sp-row.sp-plan{display:flex;align-items:flex-start;gap:6px}
+.sp-plan .plan-cb{margin-top:1px}
+.sp-plan-main{flex:1;min-width:0}
+.sp-plan-hd{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;line-height:1.5}
+.sp-plan-hd b{font-size:12px;color:var(--gold);font-weight:600}
+.sp-plan-hd small{font-size:10px;color:var(--muted)}
+.sp-plan-tt{font-size:11px;color:var(--text);line-height:1.55;overflow-wrap:anywhere}
+.sp-plan-tt em{font-style:normal;font-size:11px;margin-left:2px;white-space:nowrap}
+.sp-plan em.ok,.sp-plan-q em.ok{color:var(--jade)}
+.sp-plan em.miss{color:var(--gold)}
+.sp-plan.done .sp-plan-tt{color:var(--muted)}
+.sp-plan-q{font-size:11px;color:var(--text);line-height:1.6;margin-top:2px;overflow-wrap:anywhere}
+.sp-plan-q b{color:var(--jade)}
+.sp-plan-q small{font-size:10px;color:var(--muted);margin-left:2px}
+.sp-plan-in{width:58px;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  border-radius:6px;padding:2px 5px;font-size:11px;outline:none}
+.sp-plan-in:focus{border-color:var(--jade-dim)}
+
+/* ===== 角色总览「在线组」：选人（复用多开页样式） + 组状态总览 ===== */
+.ovg-pick .mo-sec{margin-bottom:12px}
+.ovg-hint{font-size:11px;color:var(--muted);line-height:1.7;margin:0 2px 8px}
+.ovg-hint b{color:var(--jade)}
+.ovg-empty{margin-top:10px}
+.ovg-sum-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ovg-sum-hd h4{margin:0;font-size:14px;font-weight:600;color:var(--text);display:flex;align-items:baseline;gap:8px}
+.ovg-sum-cnt{font-size:11px;font-weight:400;color:var(--gold)}
+.ovg-sum-pills{display:flex;gap:6px;flex-wrap:wrap}
+.ovg-pill{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted);background:var(--panel2)}
+.ovg-pill.good{color:var(--jade);border-color:var(--jade-dim);background:rgba(95,201,166,.10)}
+.ovg-pill.warn{color:var(--gold);border-color:#4a3d22;background:rgba(217,179,108,.10)}
+.ovg-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.ovg-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  display:flex;flex-direction:column;gap:6px}
+.ovg-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ovg-who{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.ovg-who b{font-size:14px;color:var(--text)}
+.ovg-who small{font-size:11px;color:var(--muted)}
+.ovg-reg{font-size:10px;color:var(--jade);border:1px solid var(--jade-dim);border-radius:4px;padding:0 5px;line-height:1.6}
+.ovg-mc{font-size:11px;color:var(--muted);white-space:nowrap}
+.ovg-mc .ovg-err{color:var(--danger);font-style:normal}
+.ovg-dim{color:var(--muted);font-style:normal}
+.ovg-row{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.65;flex-wrap:wrap}
+.ovg-row.wrap{align-items:flex-start}
+.ovg-row .k{flex:none;width:46px;color:var(--muted);font-size:11px}
+.ovg-row .v{color:var(--text)}
+.ovg-row .v b{font-size:14px;font-variant-numeric:tabular-nums}
+.ovg-row b.warn{color:var(--gold)}
+.ovg-row b.good{color:var(--jade)}
+.ovg-row em{font-style:normal;font-size:11px}
+.ovg-ok{color:var(--jade)}
+.ovg-miss{color:var(--gold)}
+.ovg-row .ovg-barrow{flex:1;min-width:50px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.ovg-barrow i{display:block;height:100%;background:var(--jade);border-radius:2px}
+.ovg-vwrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ovg-taskline{font-size:12px;color:var(--text);line-height:1.65;overflow-wrap:anywhere}
+.ovg-taskline b{color:var(--jade);font-variant-numeric:tabular-nums}
+.ovg-taskline em{font-style:normal;font-size:11px}
+.ovg-taskline .ovg-miss{color:var(--gold)}
+.ovg-taskline .ovg-ok{color:var(--jade)}
+.ovg-sep{color:var(--line);margin:0 5px}
+@media (max-width:900px){
+  .ovg-cards{grid-template-columns:1fr}
+}

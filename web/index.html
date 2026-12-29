@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d141d">
+<title>牛马打工日记</title>
+<link rel="stylesheet" href="./styles/app.css">
+<link rel="stylesheet" href="./styles/weekly.css">
+<link rel="stylesheet" href="./styles/multi.css">
+<link rel="stylesheet" href="./styles/plan.css">
+</head>
+<body>
+<div id="zx-root">
+  <div class="zx-head">
+    <div class="zx-title zx-serif">牛马打工日记</div>
+    <div id="demoFlag"></div>
+  </div>
+  <div class="zx-tabs">
+    <button class="zx-tab on" data-tab="weekly">本周要务</button>
+    <button class="zx-tab" data-tab="task">打 卡</button>
+    <button class="zx-tab" data-tab="role">角色总览</button>
+    <button class="zx-tab" data-tab="dungeon">打 本</button>
+    <button class="zx-tab" data-tab="auction">拍卖竞价</button>
+    <button class="zx-tab" data-tab="edit">编 辑</button>
+    <button class="zx-tab" data-tab="screen">读 屏</button>
+    <button class="zx-tab" data-tab="multi">多 开</button>
+  </div>
+  <div class="follow-bar" id="followBar"></div>
+  <div class="follow-bottom" id="followBottom"></div>
+  <div class="save-dock" id="saveDock">
+    <div class="save-dock-row">
+      <button class="save-go" data-act="direct-save" title="立即把当前数据写入主存档 data.json（平时每次改动也会自动保存）">立即保存</button>
+      <button data-act="quick-save" title="把当前数据另存一份到固定文件夹，每次覆盖同一个文件">保存备份</button>
+      <button data-act="pick-folder" title="选择/更换固定的备份文件夹（只需授权一次）">选择文件夹</button>
+    </div>
+    <div class="save-dock-folder" id="saveDockFolder">data.json 自动保存 · 备份文件夹：<b>未设置</b>（点「选择文件夹」授权一次）</div>
+  </div>
+  <div id="viewBody"><div class="zx-loading">灵气汇聚中…</div></div>
+</div>
+<div class="zx-toast" id="toast"></div>
+<input type="file" id="fileImport" accept="application/json" style="display:none">
+<div class="zx-modal" id="roleModal">
+  <div class="zx-modal-card">
+    <h3>添加角色</h3>
+    <label><span>昵称</span><input id="roleNameIn" maxlength="24" placeholder="角色昵称"></label>
+    <label><span>UID <small>（可填可不填）</small></span><input id="roleUidIn" maxlength="32" placeholder="游戏 UID，可留空"></label>
+    <label><span>职业 <small>（可填可不填）</small></span><select id="roleJobIn"></select></label>
+    <div class="zx-modal-act"><button id="roleCancel">取消</button><button id="roleOk" class="ok">添加</button></div>
+  </div>
+</div>
+<div class="zx-modal" id="accModal">
+  <div class="zx-modal-card">
+    <h3>添加手机号</h3>
+    <label><span>手机号名称 <small>（可改）</small></span><input id="accNameIn" maxlength="24" placeholder="手机号"></label>
+    <div style="font-size:12px;color:var(--muted);margin:2px 0 8px">勾选这个手机号开哪些大区 <small>（可全不选，建空号后自己加）</small></div>
+    <div class="acc-reg-list" id="accRegList"></div>
+    <div class="acc-reg-bar"><button id="accSelAll">全选 5 大区</button><button id="accSelNone">全不选</button></div>
+    <div class="zx-modal-act"><button id="accCancel">取消</button><button id="accOk" class="ok">添加</button></div>
+  </div>
+</div>
+<script src="./src/data/presets.js"></script>
+<script src="./src/core/constants.js"></script>
+<script src="./src/core/util.js"></script>
+<script src="./src/core/defaults.js"></script>
+<script src="./src/state/tree.js"></script>
+<script src="./src/domain/monthcard.js"></script>
+<script src="./src/domain/time.js"></script>
+<script src="./src/state/migrate.js"></script>
+<script src="./src/data/demo.js"></script>
+<script src="./src/data/example.js"></script>
+<script src="./src/data/preset-week.js"></script>
+<script src="./src/state/store.js"></script>
+<script src="./src/state/ui.js"></script>
+<script src="./src/domain/task.js"></script>
+<script src="./src/domain/act.js"></script>
+<script src="./src/domain/money.js"></script>
+<script src="./src/domain/day.js"></script>
+<script src="./src/domain/multi.js"></script>
+<script src="./src/domain/plan.js"></script>
+<script src="./src/ui/toast.js"></script>
+<script src="./src/domain/dungeon.js"></script>
+<script src="./src/ui/views/dungeon.js"></script>
+<script src="./src/domain/auction.js"></script>
+<script src="./src/ui/views/auction.js"></script>
+<script src="./src/ui/shell.js"></script>
+<script src="./src/ui/follow.js"></script>
+<script src="./src/ui/render.js"></script>
+<script src="./src/ui/views/task.js"></script>
+<script src="./src/ui/views/excel.js"></script>
+<script src="./src/ui/views/silver.js"></script>
+<script src="./src/ui/views/role.js"></script>
+<script src="./src/ui/side.js"></script>
+<script src="./src/ui/views/edit.js"></script>
+<script src="./src/ui/views/screen.js"></script>
+<script src="./src/ui/views/multi.js"></script>
+<script src="./src/ui/config/dungeon.js"></script>
+<script src="./src/ui/config/act.js"></script>
+<script src="./src/ui/config/region-sort.js"></script>
+<script src="./src/ui/config/jobs.js"></script>
+<script src="./src/ui/config/theme.js"></script>
+<script src="./src/ui/modal.js"></script>
+<script src="./src/ui/events.js"></script>
+<script src="./src/export/json.js"></script>
+<script src="./src/export/folder.js"></script>
+<script src="./src/export/xlsx.js"></script>
+<script src="./src/ui/views/weekly.js"></script>
+<script src="./src/ui/events-weekly.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 运行产生的日志与配置
+*.log
+数据/app.lock
+数据/config.json
+数据/profile/
+数据/snapshots/
+数据/theme-bg.png
+
+# 打包产物与系统文件
+*.zip
+.DS_Store
+Thumbs.db

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>牛马打工日记 · Python 依赖选择安装</title>
+<style>
+  :root{--bg:#101821;--card:#18232f;--line:#2b3a4a;--fg:#e6eef6;--muted:#8fa3b8;--ok:#5fc9a6;--warn:#f0b35a;--accent:#5aa9ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif;padding:28px}
+  .wrap{max-width:980px;margin:auto}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:var(--muted);margin:0 0 22px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  tr:last-child td{border-bottom:0}
+  code{background:#0d141c;padding:2px 6px;border-radius:4px;color:#9ee0c8;font-family:Consolas,monospace}
+  .tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;margin-left:6px}
+  .req{background:#1f4c40;color:var(--ok)}
+  .opt{background:#3b3220;color:var(--warn)}
+  .no{background:#2a2f36;color:var(--muted)}
+  .small{color:var(--muted);font-size:12px}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{background:var(--accent);color:#05121f;border:0;border-radius:7px;padding:9px 16px;font-weight:700;cursor:pointer;font-size:13px}
+  button.sec{background:#263547;color:var(--fg);border:1px solid var(--line)}
+  pre{background:#0d141c;border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;white-space:pre-wrap;word-break:break-all;color:#cfe8ff;font-family:Consolas,monospace;font-size:12px;margin:10px 0 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  label{cursor:pointer}
+  .hint{background:#1c2b3a;border-left:3px solid var(--accent);padding:10px 14px;border-radius:0 6px 6px 0;color:#cfe0f2;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Python 依赖选择安装</h1>
+  <p class="sub">按需要勾选要安装的包，点「生成安装脚本」下载 <code>安装所选依赖.bat</code>，双击即可自动下载安装（需先装 Python 3，64 位）。</p>
+
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:36px">选</th><th>包名</th><th>安装后体积 / 下载量</th><th>对应功能</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><input type="checkbox" checked disabled></td>
+          <td><code>PyQt5==5.15.11</code> + <code>PyQtWebEngine==5.15.8</code><span class="tag req">必需</span></td>
+          <td>约 274 MB / 约 110 MB<br><span class="small">含 Qt5、WebEngine、sip</span></td>
+          <td>原生窗口壳、内嵌浏览器、托盘菜单、置顶悬浮窗、富角色卡片绘制、全局热键、剪贴板 UID 事件监听</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox" checked disabled></td>
+          <td><code>numpy==2.2.2</code><span class="tag req">必需</span></td>
+          <td>约 31 MB / 约 18 MB</td>
+          <td>图像矩阵运算：模板匹配、颜色阈值、连通域统计、数字字形比对（星历/包裹/风云/昵称/职业识别的基础）</td>
+        </tr>
+        <tr>
+          <td><input type="radio" name="cv" value="opencv-python-headless" checked></td>
+          <td><code>opencv-python-headless</code><span class="tag opt">推荐</span></td>
+          <td>约 65 MB / 约 40 MB</td>
+          <td>截图解码、缩放、色彩空间转换、模板匹配、连通域、角标读取；<b>不含 GUI 窗口</b>，本程序用不到 imshow，省约 70 MB</td>
+        </tr>
+        <tr>
+          <td><input type="radio" name="cv" value="opencv-python"></td>
+          <td><code>opencv-python</code><span class="tag opt">完整版</span></td>
+          <td>约 135 MB / 约 52 MB</td>
+          <td>同上，额外带 imshow / 视频 IO 等 GUI 组件；若本机已装这个，无需再装 headless 版</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox" id="skipCv"></td>
+          <td>暂不装 OpenCV<span class="tag no">仅网页</span></td>
+          <td>0 MB</td>
+          <td>只使用网页界面（打卡/多开/打本/角色总览）时可以不装；读屏识别、自动填入、悬浮窗都将不可用</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="hint">合计：<b id="total">约 370 MB</b>（推荐组合）。<code>requests</code>、<code>openpyxl</code> 本项目代码未使用，无需安装：银价走标准库 urllib，Excel 由前端直接生成。</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <b>镜像源</b>
+      <div style="margin-top:8px">
+        <label><input type="radio" name="mirror" value="" checked> 默认 PyPI（官方）</label><br>
+        <label><input type="radio" name="mirror" value=" -i https://pypi.tuna.tsinghua.edu.cn/simple"> 清华镜像（国内较快）</label><br>
+        <label><input type="radio" name="mirror" value=" -i https://mirrors.aliyun.com/pypi/simple/"> 阿里云镜像</label>
+      </div>
+      <div class="btns">
+        <button onclick="gen()">生成安装脚本（.bat）</button>
+        <button class="sec" onclick="copyCmd()">复制 pip 命令</button>
+        <button class="sec" onclick="saveSelection()">保存勾选到 .txt</button>
+      </div>
+    </div>
+    <div class="card">
+      <b>安装命令预览</b>
+      <pre id="cmd"></pre>
+      <div class="small" style="margin-top:10px">生成的 <code>安装所选依赖.bat</code> 与展示包放在一起双击运行，会自动检测 Python、逐项安装并显示进度。</div>
+    </div>
+  </div>
+</div>
+<script>
+function selected(){
+  const skip=document.getElementById('skipCv').checked;
+  const cv=document.querySelector('input[name="cv"]:checked').value;
+  const pkgs=['PyQt5==5.15.11','PyQtWebEngine==5.15.8','numpy==2.2.2'];
+  if(!skip) pkgs.push(cv);
+  const mirror=document.querySelector('input[name="mirror"]:checked').value;
+  return {pkgs, mirror, size: skip?305:(cv==='opencv-python-headless'?370:440)};
+}
+function cmdText(){
+  const s=selected();
+  return 'python -m pip install --upgrade pip\npython -m pip install '+s.pkgs.join(' ')+s.mirror;
+}
+function gen(){
+  const s=selected(), c=cmdText();
+  const lines=[
+    '@echo off','cd /d "%~dp0"','chcp 65001 >nul',
+    'echo === Python dependency installer ===',
+    'where python >nul 2>nul',
+    'if errorlevel 1 (',
+    '  echo Python not found in PATH.',
+    '  echo Please install Python 3.10-3.13 64-bit from https://www.python.org/downloads/',
+    '  echo Check "Add Python to PATH" during installation, then run this file again.',
+    '  start "" "https://www.python.org/downloads/"',
+    '  pause','  exit /b 1',')',
+    'echo Selected packages: '+s.pkgs.join(' '),
+    'echo Estimated installed size: ~'+s.size+' MB',
+    'python -m pip install --upgrade pip',
+  ];
+  s.pkgs.forEach(p=>{
+    lines.push('echo.');
+    lines.push('echo [INSTALL] '+p);
+    lines.push('python -m pip install '+p+s.mirror);
+    lines.push('if errorlevel 1 (echo [FAILED] '+p+' & pause & exit /b 1)');
+  });
+  lines.push('echo.');
+  lines.push('echo === ALL DONE ===');
+  lines.push('pause');
+  download('安装所选依赖.bat', lines.join('\r\n')+'\r\n', 'application/octet-stream');
+}
+function saveSelection(){ download('selected.txt', selected().pkgs.join(' '), 'text/plain'); }
+function copyCmd(){
+  if(navigator.clipboard) navigator.clipboard.writeText(cmdText()).then(()=>alert('已复制安装命令'));
+  else { const t=document.createElement('textarea'); t.value=cmdText(); document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); alert('已复制安装命令'); }
+}
+function download(name, content, type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
+  a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function refresh(){ document.getElementById('cmd').textContent=cmdText(); document.getElementById('total').textContent='约 '+selected().size+' MB'; }
+document.querySelectorAll('input').forEach(function(e){ e.addEventListener('change', refresh); });
+refresh();
+</script>
+</body>
+</html>
