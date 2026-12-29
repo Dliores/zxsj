@@ -7,6 +7,7 @@ __pycache__/
 *.log
 数据/app.lock
 数据/config.json
+数据/data.json.prev
 数据/profile/
 数据/snapshots/
 数据/theme-bg.png
